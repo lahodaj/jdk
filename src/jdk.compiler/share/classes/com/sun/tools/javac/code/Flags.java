@@ -548,7 +548,7 @@ public class Flags {
     public static final int
         AccessFlags                       = PUBLIC | PROTECTED | PRIVATE,
         LocalClassFlags                   = FINAL | ABSTRACT | STRICTFP | ENUM | SYNTHETIC | IDENTITY_TYPE,
-        StaticLocalClassFlags             = LocalClassFlags | STATIC | INTERFACE,
+        StaticLocalClassFlags             = LocalClassFlags | INTERFACE,
         MemberClassFlags                  = LocalClassFlags | INTERFACE | AccessFlags,
         MemberStaticClassFlags            = MemberClassFlags | STATIC,
         ClassFlags                        = LocalClassFlags | INTERFACE | PUBLIC | ANNOTATION,

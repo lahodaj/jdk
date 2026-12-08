@@ -2920,6 +2920,7 @@ public class JavacParser implements Parser {
         case ASSERT:
             return List.of(parseSimpleStatement());
         case MONKEYS_AT:
+        case STATIC:
         case FINAL: {
             dc = token.docComment();
             JCModifiers mods = modifiersOpt();
