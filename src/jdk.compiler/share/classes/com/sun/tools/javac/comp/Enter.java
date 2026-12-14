@@ -48,6 +48,7 @@ import com.sun.tools.javac.util.List;
 
 import static com.sun.tools.javac.code.Flags.*;
 import static com.sun.tools.javac.code.Kinds.Kind.*;
+import com.sun.tools.javac.resources.CompilerProperties.Notes;
 
 /** This class enters symbols for all encountered definitions into
  *  the symbol table. The pass consists of high-level two phases,
@@ -424,6 +425,9 @@ public class Enter extends JCTree.Visitor {
 
     @Override
     public void visitClassDef(JCClassDecl tree) {
+        if (!tree.name.isEmpty() && Character.isLetter(tree.name.charAt(0))) {
+            log.note(tree.pos(), Notes.LowerCaseClassName(tree.name));
+        }
         Symbol owner = env.info.scope.owner;
         WriteableScope enclScope = enterScope(env);
         ClassSymbol c;
