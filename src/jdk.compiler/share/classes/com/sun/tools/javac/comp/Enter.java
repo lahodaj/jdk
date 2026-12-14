@@ -425,7 +425,7 @@ public class Enter extends JCTree.Visitor {
 
     @Override
     public void visitClassDef(JCClassDecl tree) {
-        if (!tree.name.isEmpty() && Character.isLetter(tree.name.charAt(0))) {
+        if (!tree.name.isEmpty() && Character.isLowerCase(tree.name.charAt(0))) {
             log.note(tree.pos(), Notes.LowerCaseClassName(tree.name));
         }
         Symbol owner = env.info.scope.owner;
