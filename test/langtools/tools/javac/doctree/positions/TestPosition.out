@@ -193,3 +193,9 @@ START_ELEMENT:<em>
 TEXT:!trailing-whitespace!
 ERRONEOUS:<
 TEXT:/em
+endPosAfterBraceMarkdown:
+DOC_COMMENT:{
+MARKDOWN:{
+endPosAfterBraceTraditional:
+DOC_COMMENT:{
+TEXT:{

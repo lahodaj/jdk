@@ -1330,11 +1330,12 @@ public class DocCommentParser {
     protected void addPendingText(ListBuffer<DCTree> list, int textEnd, DocTree.Kind kind) {
         if (textStart != -1) {
             if (textStart <= textEnd) {
+                String content = newString(textStart, Math.min(buflen, textEnd + 1));
                 switch (kind) {
                     case TEXT ->
-                            list.add(m.at(textStart).newTextTree(newString(textStart, textEnd + 1)));
+                            list.add(m.at(textStart).newTextTree(content));
                     case MARKDOWN ->
-                            list.add(m.at(textStart).newRawTextTree(DocTree.Kind.MARKDOWN, newString(textStart, textEnd + 1)));
+                            list.add(m.at(textStart).newRawTextTree(DocTree.Kind.MARKDOWN, content));
                     default ->
                         throw new IllegalArgumentException(kind.toString());
                 }
