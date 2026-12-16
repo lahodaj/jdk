@@ -957,11 +957,17 @@ public class DeferredAttr extends JCTree.Visitor {
                     for (Type t : descriptor.getParameterTypes()) {
                         argtypes.append(Type.noType);
                     }
+                    ListBuffer<Type> typeargtypes = new ListBuffer<>();
+                    if (tree.getTypeArguments() != null) {
+                        for (JCTree t : tree.getTypeArguments()) {
+                            typeargtypes.append(Type.noType);
+                        }
+                    }
                     JCMemberReference mref2 = new TreeCopier<Void>(make).copy(tree);
                     mref2.expr = exprTree;
                     Symbol lookupSym =
                             rs.resolveMemberReference(localEnv, mref2, exprTree.type,
-                                    tree.name, argtypes.toList(), List.nil(), descriptor, rs.arityMethodCheck,
+                                    tree.name, argtypes.toList(), typeargtypes.toList(), descriptor, rs.methodReferenceArityMethodCheck,
                                     inferenceContext, rs.structuralReferenceChooser).fst;
                     switch (lookupSym.kind) {
                         case WRONG_MTH:

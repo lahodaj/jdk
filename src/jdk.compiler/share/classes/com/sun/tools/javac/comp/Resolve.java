@@ -603,19 +603,7 @@ public class Resolve {
                  // not enough args
                 throw new InapplicableMethodException(diags.fragment(Fragments.WrongNumberTypeArgs(Integer.toString(pmt.tvars.length()))), dumpStacktraceOnError);
             // Check type arguments are within bounds
-            List<Type> formals = pmt.tvars;
-            List<Type> actuals = typeargtypes;
-            while (formals.nonEmpty() && actuals.nonEmpty()) {
-                List<Type> bounds = types.subst(types.getBounds((TypeVar)formals.head),
-                                                pmt.tvars, typeargtypes);
-                for (; bounds.nonEmpty(); bounds = bounds.tail) {
-                    if (!types.isSubtypeUnchecked(actuals.head, bounds.head, warn)) {
-                        throw new InapplicableMethodException(diags.fragment(Fragments.ExplicitParamDoNotConformToBounds(actuals.head, bounds)), dumpStacktraceOnError);
-                    }
-                }
-                formals = formals.tail;
-                actuals = actuals.tail;
-            }
+            currentResolutionContext.methodCheck.typeArgumentBoundsAcceptable(pmt.tvars, typeargtypes, warn);
             mt = types.subst(pmt.qtype, pmt.tvars, typeargtypes);
         } else if (mt.hasTag(FORALL)) {
             ForAll pmt = (ForAll) mt;
@@ -706,24 +694,42 @@ public class Resolve {
      * Since the notion of compatibility can vary depending on the circumstances,
      * this interfaces allows to easily add new pluggable method check routines.
      */
-    interface MethodCheck {
+    abstract class MethodCheck {
         /**
          * Main method check routine. A method check usually consist in determining
          * as to whether a set of types (actuals) is compatible with another set of
          * types (formals). If an incompatibility is found, an unchecked exception
          * is assumed to be thrown.
          */
-        void argumentsAcceptable(Env<AttrContext> env,
+        public abstract void argumentsAcceptable(Env<AttrContext> env,
                                 DeferredAttrContext deferredAttrContext,
                                 List<Type> argtypes,
                                 List<Type> formals,
                                 Warner warn);
 
+        public void typeArgumentBoundsAcceptable(List<Type> formals,
+                                            List<Type> actuals,
+                                            Warner warn) {
+            List<Type> remainingFormals = formals;
+            List<Type> remainingActuals = actuals;
+            while (remainingFormals.nonEmpty() && remainingActuals.nonEmpty()) {
+                List<Type> bounds = types.subst(types.getBounds((TypeVar)remainingFormals.head),
+                                                formals, actuals);
+                for (; bounds.nonEmpty(); bounds = bounds.tail) {
+                    if (!types.isSubtypeUnchecked(remainingActuals.head, bounds.head, warn)) {
+                        throw new InapplicableMethodException(diags.fragment(Fragments.ExplicitParamDoNotConformToBounds(remainingActuals.head, bounds)), dumpStacktraceOnError);
+                    }
+                }
+                remainingFormals = remainingFormals.tail;
+                remainingActuals = remainingActuals.tail;
+            }
+        }
+
         /**
          * Retrieve the method check object that will be used during a
          * most specific check.
          */
-        MethodCheck mostSpecificCheck(List<Type> actuals);
+        public abstract MethodCheck mostSpecificCheck(List<Type> actuals);
     }
 
     /**
@@ -779,7 +785,7 @@ public class Resolve {
      * iterating through formals and actuals and provides and entry point
      * that can be used by subclasses in order to define the actual check logic.
      */
-    abstract class AbstractMethodCheck implements MethodCheck {
+    abstract class AbstractMethodCheck extends MethodCheck {
         @Override
         public void argumentsAcceptable(final Env<AttrContext> env,
                                     DeferredAttrContext deferredAttrContext,
@@ -881,11 +887,17 @@ public class Resolve {
 
     /**
      * Arity-based method check. A method is applicable if the number of actuals
-     * supplied conforms to the method signature.
+     * supplied conforms to the method signature for both formal parameters and
+     * type parameters.
      */
-    MethodCheck arityMethodCheck = new AbstractMethodCheck() {
+    MethodCheck methodReferenceArityMethodCheck = new AbstractMethodCheck() {
         @Override
         void checkArg(DiagnosticPosition pos, boolean varargs, Type actual, Type formal, DeferredAttrContext deferredAttrContext, Warner warn) {
+            //do nothing - actual always compatible to formals
+        }
+
+        @Override
+        public void typeArgumentBoundsAcceptable(List<Type> formals, List<Type> actuals, Warner warn) {
             //do nothing - actual always compatible to formals
         }
 
@@ -1137,7 +1149,7 @@ public class Resolve {
      * as to whether the types in F1 can be considered more specific than those in F2 w.r.t.
      * argument types A.
      */
-    class MostSpecificCheck implements MethodCheck {
+    class MostSpecificCheck extends MethodCheck {
 
         List<Type> actuals;
 
