@@ -26,9 +26,9 @@
  * @bug 8399801
  * @summary Verify type arguments of method references are reflected correctly
  *          when evaluating overloads.
- * @compile MethodRefDisambiguationTypeArguments.java
+ * @compile MethodRefDisambiguationTypeArguments1.java
  */
-class MethodRefDisambiguationTypeArguments {
+class MethodRefDisambiguationTypeArguments1 {
 
     <T, U> void m() {
     }
