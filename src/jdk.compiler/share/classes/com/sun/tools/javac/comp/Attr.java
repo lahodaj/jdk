@@ -3685,7 +3685,7 @@ public class Attr extends JCTree.Visitor {
             try {
                 refResult = rs.resolveMemberReference(localEnv, that, that.expr.type,
                         that.name, argtypes, typeargtypes, targetInfo.descriptor, referenceCheck,
-                        resultInfo.checkContext.inferenceContext(), rs.basicReferenceChooser);
+                        resultInfo.checkContext.inferenceContext(), rs.basicReferenceChooser, false);
             } finally {
                 resultInfo.checkContext.inferenceContext().rollback(saved_undet);
             }

@@ -968,7 +968,7 @@ public class DeferredAttr extends JCTree.Visitor {
                     Symbol lookupSym =
                             rs.resolveMemberReference(localEnv, mref2, exprTree.type,
                                     tree.name, argtypes.toList(), typeargtypes.toList(), descriptor, rs.methodReferenceArityMethodCheck,
-                                    inferenceContext, rs.structuralReferenceChooser).fst;
+                                    inferenceContext, rs.structuralReferenceChooser, !TreeInfo.isStaticSelector(exprTree, names)).fst;
                     switch (lookupSym.kind) {
                         case WRONG_MTH:
                         case WRONG_MTHS:

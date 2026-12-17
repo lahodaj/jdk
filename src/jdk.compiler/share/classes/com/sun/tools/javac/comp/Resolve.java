@@ -1827,7 +1827,24 @@ public class Resolve {
             boolean allowBoxing,
             boolean useVarargs,
             boolean abstractok) {
+        return findMethodInScope(env, site, name, argtypes, typeargtypes, sc, bestSoFar, allowBoxing, useVarargs, abstractok, false);
+    }
+
+    Symbol findMethodInScope(Env<AttrContext> env,
+            Type site,
+            Name name,
+            List<Type> argtypes,
+            List<Type> typeargtypes,
+            Scope sc,
+            Symbol bestSoFar,
+            boolean allowBoxing,
+            boolean useVarargs,
+            boolean abstractok,
+            boolean skipStatic) {
         for (Symbol s : sc.getSymbolsByName(name, new LookupFilter(abstractok))) {
+            if (skipStatic && s.isStatic()) {
+                continue;
+            }
             bestSoFar = selectBest(env, site, argtypes, typeargtypes, s,
                     bestSoFar, allowBoxing, useVarargs);
         }
@@ -1871,6 +1888,16 @@ public class Resolve {
                       List<Type> typeargtypes,
                       boolean allowBoxing,
                       boolean useVarargs) {
+        return findMethod(env, site, name, argtypes, typeargtypes, allowBoxing, useVarargs, false);
+    }
+    Symbol findMethod(Env<AttrContext> env,
+                      Type site,
+                      Name name,
+                      List<Type> argtypes,
+                      List<Type> typeargtypes,
+                      boolean allowBoxing,
+                      boolean useVarargs,
+                      boolean skipStatic) {
         Symbol bestSoFar = methodNotFound;
         bestSoFar = findMethod(env,
                           site,
@@ -1880,7 +1907,8 @@ public class Resolve {
                           site.tsym.type,
                           bestSoFar,
                           allowBoxing,
-                          useVarargs);
+                          useVarargs,
+                          skipStatic);
         if (bestSoFar.kind == AMBIGUOUS) {
             AmbiguityError a_err = (AmbiguityError)bestSoFar.baseSymbol();
             bestSoFar = a_err.mergeAbstracts(site);
@@ -1896,7 +1924,8 @@ public class Resolve {
                               Type intype,
                               Symbol bestSoFar,
                               boolean allowBoxing,
-                              boolean useVarargs) {
+                              boolean useVarargs,
+                              boolean skipStatic) {
         @SuppressWarnings({"unchecked","rawtypes"})
         List<Type>[] itypes = (List<Type>[])new List[] { List.<Type>nil(), List.<Type>nil() };
 
@@ -1904,7 +1933,7 @@ public class Resolve {
         boolean isInterface = site.tsym.isInterface();
         for (TypeSymbol s : isInterface ? List.of(intype.tsym) : superclasses(intype)) {
             bestSoFar = findMethodInScope(env, site, name, argtypes, typeargtypes,
-                    s.members(), bestSoFar, allowBoxing, useVarargs, true);
+                    s.members(), bestSoFar, allowBoxing, useVarargs, true, skipStatic);
             if (name == names.init) return bestSoFar;
             iphase = (iphase == null) ? null : iphase.update(s, this);
             if (iphase != null) {
@@ -1925,7 +1954,7 @@ public class Resolve {
                 if (iphase2 == InterfaceLookupPhase.DEFAULT_OK &&
                         (itype.tsym.flags() & DEFAULT) == 0) continue;
                 bestSoFar = findMethodInScope(env, site, name, argtypes, typeargtypes,
-                        itype.tsym.members(), bestSoFar, allowBoxing, useVarargs, true);
+                        itype.tsym.members(), bestSoFar, allowBoxing, useVarargs, true, skipStatic);
                 if (concrete != bestSoFar &&
                     concrete.kind.isValid() &&
                     bestSoFar.kind.isValid() &&
@@ -1942,7 +1971,7 @@ public class Resolve {
         }
         if (isInterface && bestSoFar.kind.isResolutionError()) {
             bestSoFar = findMethodInScope(env, site, name, argtypes, typeargtypes,
-                    syms.objectType.tsym.members(), bestSoFar, allowBoxing, useVarargs, true);
+                    syms.objectType.tsym.members(), bestSoFar, allowBoxing, useVarargs, true, skipStatic);
             if (bestSoFar.kind.isValid()) {
                 Symbol baseSymbol = bestSoFar;
                 bestSoFar = new MethodSymbol(bestSoFar.flags_field, bestSoFar.name, bestSoFar.type, intype.tsym) {
@@ -3134,7 +3163,7 @@ public class Resolve {
         site = types.capture(site);
 
         ReferenceLookupHelper lookupHelper = makeReferenceLookupHelper(
-                referenceTree, site, name, List.nil(), null, VARARITY);
+                referenceTree, site, name, List.nil(), null, VARARITY, false);
 
         Env<AttrContext> newEnv = env.dup(env.tree, env.info.dup());
         Symbol sym = lookupMethod(newEnv, env.tree.pos(), site.tsym,
@@ -3150,10 +3179,10 @@ public class Resolve {
                                   Name name,
                                   List<Type> argtypes,
                                   List<Type> typeargtypes,
-                                  MethodResolutionPhase maxPhase) {
+                                  MethodResolutionPhase maxPhase, boolean skipStatic) {
         if (!name.equals(names.init)) {
             //method reference
-            return new MethodReferenceLookupHelper(referenceTree, name, site, argtypes, typeargtypes, maxPhase);
+            return new MethodReferenceLookupHelper(referenceTree, name, site, argtypes, typeargtypes, maxPhase, skipStatic);
         } else if (site.hasTag(ARRAY)) {
             //array constructor reference
             return new ArrayConstructorReferenceLookupHelper(referenceTree, site, argtypes, typeargtypes, maxPhase);
@@ -3198,11 +3227,12 @@ public class Resolve {
                                   Type descriptor,
                                   MethodCheck methodCheck,
                                   InferenceContext inferenceContext,
-                                  ReferenceChooser referenceChooser) {
+                                  ReferenceChooser referenceChooser,
+                                  boolean skipStatic) {
 
         //step 1 - bound lookup
         ReferenceLookupHelper boundLookupHelper = makeReferenceLookupHelper(
-                referenceTree, site, name, argtypes, typeargtypes, VARARITY);
+                referenceTree, site, name, argtypes, typeargtypes, VARARITY, skipStatic);
         Env<AttrContext> boundEnv = env.dup(env.tree, env.info.dup());
         MethodResolutionContext boundSearchResolveContext = new MethodResolutionContext();
         boundSearchResolveContext.methodCheck = methodCheck;
@@ -3632,17 +3662,19 @@ public class Resolve {
 
         /** The original method reference lookup site. */
         Type originalSite;
+        boolean skipStatic;
 
         MethodReferenceLookupHelper(JCMemberReference referenceTree, Name name, Type site,
-                List<Type> argtypes, List<Type> typeargtypes, MethodResolutionPhase maxPhase) {
+                List<Type> argtypes, List<Type> typeargtypes, MethodResolutionPhase maxPhase, boolean skipStatic) {
             super(referenceTree, name, types.skipTypeVars(site, true), argtypes, typeargtypes, maxPhase);
             this.originalSite = site;
+            this.skipStatic = skipStatic;
         }
 
         @Override
         final Symbol lookup(Env<AttrContext> env, MethodResolutionPhase phase) {
             return findMethod(env, site, name, argtypes, typeargtypes,
-                    phase.isBoxingRequired(), phase.isVarargsRequired());
+                    phase.isBoxingRequired(), phase.isVarargsRequired(), skipStatic);
         }
 
         @Override
@@ -3652,7 +3684,7 @@ public class Resolve {
                         (argtypes.head.hasTag(NONE) ||
                         types.isSubtypeUnchecked(inferenceContext.asUndetVar(argtypes.head), originalSite))) {
                     return new UnboundMethodReferenceLookupHelper(referenceTree, name,
-                            originalSite, argtypes, typeargtypes, maxPhase);
+                            originalSite, argtypes, typeargtypes, maxPhase, skipStatic);
                 } else {
                     return new ReferenceLookupHelper(referenceTree, name, site, argtypes, typeargtypes, maxPhase) {
                         @Override
@@ -3712,8 +3744,8 @@ public class Resolve {
     class UnboundMethodReferenceLookupHelper extends MethodReferenceLookupHelper {
 
         UnboundMethodReferenceLookupHelper(JCMemberReference referenceTree, Name name, Type site,
-                List<Type> argtypes, List<Type> typeargtypes, MethodResolutionPhase maxPhase) {
-            super(referenceTree, name, site, argtypes.tail, typeargtypes, maxPhase);
+                List<Type> argtypes, List<Type> typeargtypes, MethodResolutionPhase maxPhase, boolean skipStatic) {
+            super(referenceTree, name, site, argtypes.tail, typeargtypes, maxPhase, skipStatic);
             if (site.isRaw() && !argtypes.head.hasTag(NONE)) {
                 Type asSuperSite = types.asSuper(argtypes.head, site.tsym);
                 this.site = types.skipTypeVars(asSuperSite, true);
